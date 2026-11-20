@@ -269,6 +269,11 @@ ${t('markdown.archiveSection')}
                 config.tags = ['bug', 'feature', 'ui', 'backend', 'urgent', 'refactor', 'docs', 'test'];
             }
 
+            // Same normalisation as when saving, so a duplicate in the file is not a "change"
+            config.categories = [...new Set(config.categories)];
+            config.users = [...new Set(config.users)];
+            config.tags = [...new Set(config.tags)];
+
             // Parse tasks. V2: a single "## Tasks" section where each task carries its own
             // **Status** field. Legacy: one "## <Column>" section per status (status inferred
             // from the section). The **Status** field wins; the section is the fallback → old
@@ -299,12 +304,19 @@ ${t('markdown.archiveSection')}
                 // heading inside a task's notes/description never truncates the board.
                 const body = content.replace(/^[\s\S]*?(?:^|\n)##\s+Tasks\s*(?:\n|$)/, '');
                 tasks.push(...parseTaskBlocks(body, config.columns[0].id, true));
+                // Text before the first task (config, "## Tasks" heading) is kept as read
+                const first = body.match(/^###\s+TASK-\d+\s*\|\s*(.+?)\s*$/m);
+                const preamble = first ? content.slice(0, content.length - body.length + first.index) : content;
+                kanbanCommit = { v2: true, content, preamble, configSnap: configLines(), ...commitTasks(tasks) };
             } else {
                 // Legacy: status comes from the section only — never honour a stray
                 // **Status** line that might sit inside an old task's notes.
                 config.columns.forEach(column => {
                     tasks.push(...parseTasksFromSection(content, column.name, column.id, false));
                 });
+                // The migration to V2 rewrites every block (adds its **Status** line)
+                kanbanCommit = { v2: false, content, preamble: undefined, ...commitTasks(tasks) };
+                tasks.forEach(t => { t._needsRewrite = true; });
             }
 
             console.log(`\n=== Total tasks parsed: ${tasks.length} ===`);
@@ -349,142 +361,28 @@ ${t('markdown.archiveSection')}
             headers.forEach((h, i) => {
                 const titlePart = h[2].trim();
                 if (!titlePart) return;
-                const start = h.index + h[0].length;
                 const end = i + 1 < headers.length ? headers[i + 1].index : sectionContent.length;
-                const taskContent = sectionContent.slice(start, end);
                 const taskId = 'TASK-' + h[1].padStart(3, '0');
-                const task = parseTask(taskId, titlePart, taskContent, statusId, honorStatusField);
+                const task = parseTask(taskId, titlePart, sectionContent.slice(h.index, end), statusId, honorStatusField);
                 if (task) tasksFound.push(task);
             });
             return tasksFound;
         }
 
-        // Parse individual task
-        function parseTask(id, title, content, fallbackStatus, honorStatusField = false) {
+        // Parse individual task from its raw block (header line included). Everything the model
+        // has no field for stays in task._raw, so saving can write it back unchanged.
+        function parseTask(id, title, raw, fallbackStatus, honorStatusField = false) {
+            const { items } = tokenizeTaskBlock(raw);
+            const { fields, status: statusText } = readTaskItems(items);
+
             // V2: the **Status** field is authoritative when present and a valid column id;
             // otherwise fall back to the section-derived status (legacy files / archive).
             let status = fallbackStatus;
-            if (honorStatusField) {
-                const statusMatch = content.match(/^\s*\*\*Status\*\*:\s*([^\r\n]+)/im);
-                if (statusMatch) {
-                    const s = statusMatch[1].trim();
-                    if (config.columns.some(c => c.id === s)) status = s;
-                }
-            }
-            const task = {
-                id,
-                title: title.trim(),
-                status,
-                priority: '',
-                category: '',
-                assignees: [],
-                tags: [],
-                created: '',
-                started: '',
-                due: '',
-                completed: '',
-                description: '',
-                subtasks: [],
-                notes: '',
-                extra: '' // verbatim passthrough for unsupported sections (see below)
-            };
+            if (honorStatusField && statusText && config.columns.some(c => c.id === statusText)) status = statusText;
 
-            // Parse metadata line
-            const metaMatch = content.match(/\*\*Priority\*\*:\s*(\w+)\s*\|\s*\*\*Category\*\*:\s*([^|]+?)(?:\s*\|\s*\*\*Assigned\*\*:\s*(.+?))?$/m);
-            if (metaMatch) {
-                task.priority = metaMatch[1].trim();
-                task.category = metaMatch[2].trim();
-                if (metaMatch[3]) {
-                    task.assignees = metaMatch[3].split(',').map(a => a.trim());
-                }
-            }
-
-            // Parse dates - support all date fields
-            const createdMatch = content.match(/\*\*Created\*\*:\s*([\d-]+)/);
-            if (createdMatch) task.created = createdMatch[1];
-
-            const startedMatch = content.match(/\*\*Started\*\*:\s*([\d-]+)/);
-            if (startedMatch) task.started = startedMatch[1];
-
-            const dueMatch = content.match(/\*\*Due\*\*:\s*([\d-]+)/);
-            if (dueMatch) task.due = dueMatch[1];
-
-            const completedMatch = content.match(/\*\*Finished\*\*:\s*([\d-]+)/);
-            if (completedMatch) task.completed = completedMatch[1];
-
-            // Parse tags
-            const tagsMatch = content.match(/\*\*Tags\*\*:\s*(.+)/);
-            if (tagsMatch) {
-                task.tags = tagsMatch[1].match(/#[\w-]+/g) || [];
-            }
-
-            // Parse description (text after dates/tags but before "**Sous-tâches**" or "**Notes**")
-            const lines = content.split('\n');
-            let descriptionLines = [];
-            let inDescription = false;
-
-            for (let line of lines) {
-                // Skip metadata lines
-                if (line.match(/^\*\*(Status|Priority|Category|Assigned|Created|Started|Due|Finished|Tags)\*\*/)) {
-                    continue;
-                }
-                // Stop at subsections
-                if (line.match(/^\*\*(Subtasks|Notes|Links|Review|Dependencies)\*\*/)) {
-                    break;
-                }
-                // Collect description lines
-                if (line.trim() && !inDescription) {
-                    inDescription = true;
-                }
-                if (inDescription && line.trim()) {
-                    descriptionLines.push(line.trim());
-                }
-            }
-            task.description = descriptionLines.join('\n'); // full text — the card clamps the display via CSS
-
-            // Parse subtasks — ONLY inside the **Subtasks** section (until the next "**Field**:" or
-            // end), not globally. A global scan would also collect "- [ ]" lines that live inside a
-            // preserved **Links**/**Review**/**Dependencies** section (or in notes); the generator
-            // would then re-emit them BOTH as subtasks and inside task.extra, duplicating them on
-            // every parse→generate→parse cycle (subtasks growing 2→4→6…). Scoping keeps it 1:1.
-            let inSubtasksSection = false;
-            for (let line of lines) {
-                if (/^\s*\*\*Subtasks\*\*/i.test(line)) { inSubtasksSection = true; continue; }
-                if (inSubtasksSection && /^\s*\*\*[^*\r\n]+\*\*\s*:/.test(line)) inSubtasksSection = false;
-                if (inSubtasksSection) {
-                    const m = line.match(/- \[(x| )\] (.+)/);
-                    if (m) task.subtasks.push({ completed: m[1] === 'x', text: m[2].trim() });
-                }
-            }
-
-            // Parse notes - everything after **Notes**: until end of task
-            const notesMatch = content.match(/\*\*Notes\*\*:\s*\n([\s\S]*?)$/);
-            if (notesMatch) {
-                task.notes = notesMatch[1].trim();
-            }
-
-            // Preserve unsupported sections verbatim. SCOPE: exactly **Links**/**Review**/**Dependencies**
-            // — the three headers the description loop STOPS at but never stores, so they alone vanish
-            // on save/migration. Other "**Field**:" content is already kept elsewhere: before a
-            // stop-word it stays in the description; after **Notes** it stays in the greedy notes tail.
-            // (A non-standard "**Foo**:" placed between **Subtasks** and **Notes** is the one acknowledged
-            // gap — rare, and a fully generic capture would clash with bold-prefixed description lines.)
-            // Capture each section from its header to the next recognised section or end; the generator
-            // re-emits task.extra between subtasks and notes. Description/notes parsing are untouched.
-            const extraStart = /^\s*\*\*(Links|Review|Dependencies)\*\*\s*:/i;
-            const extraStop = /^\s*\*\*(Status|Priority|Category|Assigned|Created|Started|Due|Finished|Tags|Subtasks)\*\*/i;
-            const extraLines = [];
-            let capturingExtra = false;
-            for (let line of lines) {
-                // Stop the whole scan at **Notes**: notes is captured greedily to end-of-block, so
-                // anything after it is already preserved there — scanning past it would double-capture.
-                if (/^\s*\*\*Notes\*\*/i.test(line)) break;
-                if (extraStart.test(line)) { capturingExtra = true; extraLines.push(line); continue; }
-                if (capturingExtra && extraStop.test(line)) { capturingExtra = false; }
-                if (capturingExtra) extraLines.push(line);
-            }
-            task.extra = extraLines.join('\n').trim();
-
+            const task = { id, title: title.trim(), status, ...fields };
+            task._raw = raw;
+            task._snap = taskFields(task);
             return task;
         }
 

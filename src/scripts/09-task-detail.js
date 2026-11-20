@@ -48,7 +48,7 @@
             // Get priority with translation
             let priorityWithIcon = task.priority;
             if (task.priority) {
-                const priority = config.priorities.find(p => clean(p) === task.priority);
+                const priority = config.priorities.find(p => clean(p) === clean(task.priority));
                 if (priority) {
                     priorityWithIcon = displayPriority(priority);
                 }
@@ -278,6 +278,15 @@
             }
         }
 
+        // The form works with the priority without its emoji ("High"). A priority the user did not
+        // change stays exactly as written in the file ("🟠 High"); a new one is written the way the
+        // **Priorities** config lists it.
+        function priorityToSave(selected, current) {
+            if (!selected) return '';
+            if (current && clean(current) === selected) return current;
+            return (config.priorities || []).find(p => clean(p) === selected) || selected;
+        }
+
         // Handle task form submission (create or edit)
         document.getElementById('newTaskForm').addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -307,7 +316,7 @@
                 if (task) {
                     task.title = title;
                     task.status = status;
-                    task.priority = priority;
+                    task.priority = priorityToSave(priority, task.priority);
                     task.category = category;
                     task.assignees = assignees;
                     task.tags = tags;
@@ -328,7 +337,7 @@
                     id: newTaskId,
                     title,
                     status,
-                    priority,
+                    priority: priorityToSave(priority, ''),
                     category,
                     assignees,
                     tags,

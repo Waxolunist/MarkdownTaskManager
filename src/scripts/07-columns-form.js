@@ -85,7 +85,14 @@
                 document.getElementById('taskEditId').value = task.id;
                 document.getElementById('taskTitle').value = task.title;
                 document.getElementById('taskStatus').value = task.status;
-                document.getElementById('taskPriority').value = task.priority || '';
+                // A priority that is not in the config list still gets an option, so editing the
+                // task never swaps it for another one
+                const prioritySelect = document.getElementById('taskPriority');
+                const taskPriority = clean(task.priority || '');
+                if (taskPriority && ![...prioritySelect.options].some(o => o.value === taskPriority)) {
+                    prioritySelect.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(taskPriority)}">${escapeHtml(displayPriority(task.priority))}</option>`);
+                }
+                prioritySelect.value = taskPriority;
                 document.getElementById('taskCategory').value = task.category || '';
                 document.getElementById('taskAssignee').value = task.assignees.join(', ');
                 document.getElementById('taskCreated').value = task.created || '';

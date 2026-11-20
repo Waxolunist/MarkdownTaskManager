@@ -58,8 +58,10 @@ test('without a task list or columns nothing is struck and nothing throws', () =
 
 test('strikes refs inside a task\'s **Notes** section, end to end', () => {
     const c = load({ tasks: [task('TASK-001', { status: 'done' }), task('TASK-003')] });
-    vm.runInContext(readFileSync(new URL('../src/scripts/04-io.js', import.meta.url), 'utf8'), c);
-    const parsed = c.parseTask('TASK-010', 'With notes', 'Desc\n\n**Notes**:\nBlocked by TASK-001, then TASK-003.\n', 'todo');
+    for (const f of ['04-io', '04a-task-blocks']) {
+        vm.runInContext(readFileSync(new URL(`../src/scripts/${f}.js`, import.meta.url), 'utf8'), c);
+    }
+    const parsed = c.parseTask('TASK-010', 'With notes', '### TASK-010 | With notes\nDesc\n\n**Notes**:\nBlocked by TASK-001, then TASK-003.\n', 'todo');
     assert.match(parsed.notes, /TASK-001/);
     const html = c.markdownToHtml(parsed.notes);
     assert.ok(struck(html, 'TASK-001'), html);

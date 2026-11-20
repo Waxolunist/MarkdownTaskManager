@@ -1,4 +1,6 @@
-        function generateMarkdown() {
+        // Defaults and de-duplication of the config lists, then the config part written from scratch
+        // (new board, or a legacy file being migrated to V2).
+        function freshPreamble() {
             // The Format marker makes V2 detection unambiguous (vs a legacy column named "Tasks").
             // Preserve the user's H1 title (default "Kanban Board") instead of hardcoding it.
             const boardTitle = (config.boardTitle && config.boardTitle.trim()) || 'Kanban Board';
@@ -36,58 +38,49 @@
             md += `**Tags**: ${config.tags.map(t => '#' + t).join(' ')}\n\n`;
             md += `---\n\n`;
 
-            // V2: a single "## Tasks" section. Each task carries its own **Status**
-            // field (= its column), and its order in the file equals its order in
-            // tasks[] (= its rank within its column). Moving a task between columns is
-            // a one-line **Status** edit; the block itself never has to move.
+            // V2: a single "## Tasks" section. Each task carries its own **Status** field
+            // (= its column), and its order in the file equals its order in tasks[] (= its rank
+            // within its column).
             md += `## Tasks\n\n`;
-            tasks.forEach(task => {
-                md += `### ${task.id} | ${task.title}\n`;
-                md += `**Status**: ${task.status}\n`;
-
-                let meta = '';
-                if (task.priority) meta += `**Priority**: ${task.priority}`;
-                if (task.category) meta += ` | **Category**: ${task.category}`;
-                if (task.assignees.length > 0) meta += ` | **Assigned**: ${task.assignees.join(', ')}`;
-                if (meta) md += meta + '\n';
-
-                // Write dates line
-                let dates = '';
-                if (task.created) dates += `**Created**: ${task.created}`;
-                if (task.started) dates += (dates ? ' | ' : '') + `**Started**: ${task.started}`;
-                if (task.due) dates += (dates ? ' | ' : '') + `**Due**: ${task.due}`;
-                if (task.completed) dates += (dates ? ' | ' : '') + `**Finished**: ${task.completed}`;
-                if (dates) md += dates + '\n';
-
-                if (task.tags.length > 0) {
-                    md += `**Tags**: ${task.tags.join(' ')}\n`;
-                }
-
-                if (task.description) {
-                    md += `\n${task.description}\n`;
-                }
-
-                if (task.subtasks.length > 0) {
-                    md += `\n**Subtasks**:\n`;
-                    task.subtasks.forEach(st => {
-                        md += `- [${st.completed ? 'x' : ' '}] ${st.text}\n`;
-                    });
-                }
-
-                // Re-emit preserved unsupported sections verbatim (kept here, before Notes, so a
-                // re-parse captures them again as task.extra rather than folding them into notes).
-                if (task.extra) {
-                    md += `\n${task.extra}\n`;
-                }
-
-                if (task.notes) {
-                    md += `\n**Notes**:\n${task.notes}\n`;
-                }
-
-                md += `\n`; // Just one blank line between tasks, no ---
-            });
-
             return md;
+        }
+
+        // The whole kanban.md as it should be written, built from what was read:
+        //  - the text before the first task, patched only where the config changed
+        //  - each task block: verbatim when untouched, patched line by line when edited
+        //    (moving a card changes only its **Status** line and its position)
+        // `removed` lists the old lines this change meant to replace or drop; `lost` the lines
+        // that would disappear without that being intended (the caller must then not save).
+        function serializeBoard() {
+            const commit = kanbanCommit;
+            let preamble, removed = [];
+            if (commit && commit.v2) {
+                const patched = patchPreamble(commit.preamble, commit.configSnap);
+                preamble = patched.text;
+                removed.push(...patched.removed);
+                if (!commit.tasks.length && tasks.length && !/\n[ \t]*\r?\n$/.test(preamble)) preamble += '\n';
+            } else {
+                preamble = freshPreamble();
+            }
+            const serialized = serializeTasks(tasks, commit);
+            removed.push(...serialized.removed);
+            const md = preamble + joinTaskBlocks(serialized.blocks.map(b => b.text));
+            let lost = [];
+            if (commit) {
+                const before = commit.v2 ? commit.content : commit.tasks.map(c => c.raw).join('');
+                lost = findLostLines(before, md, removed);
+            }
+            return { md, preamble, blocks: serialized.blocks, lost };
+        }
+
+        function generateMarkdown() {
+            return serializeBoard().md;
+        }
+
+        // Remember what was written, so the next save patches against it
+        function commitBoardWrite(result) {
+            result.blocks.forEach(b => { b.task._raw = b.text; });
+            kanbanCommit = { v2: true, content: result.md, preamble: result.preamble, configSnap: configLines(), ...commitTasks(tasks) };
         }
 
         // Show notification

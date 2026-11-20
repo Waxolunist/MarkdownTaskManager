@@ -5,10 +5,18 @@
             return withFileLock(async () => {
                 try {
                     if (!(await confirmOverwriteIfChanged('kanban'))) return false;
-                    const newContent = generateMarkdown();
+                    const result = serializeBoard();
+                    // Never write a file that lost content nobody asked to change
+                    if (result.lost.length) {
+                        console.error('Save refused, lines would be lost:', result.lost);
+                        showNotification(t('notif.saveRefused', {count: result.lost.length}), 'error');
+                        return false;
+                    }
+                    const newContent = result.md;
                     const writable = await kanbanFileHandle.createWritable();
                     await writable.write(newContent);
                     await writable.close();
+                    commitBoardWrite(result);
                     currentKanbanContent = newContent;
                     await rememberFileStamp('kanban');
                     console.log('Auto-saved');
@@ -220,7 +228,7 @@
 
                 // For priority filters, display with prefix/emoji from config
                 if (f.type === 'priority' && config.priorities) {
-                    const priority = config.priorities.find(p => clean(p) === f.value);
+                    const priority = config.priorities.find(p => clean(p) === clean(f.value));
                     if (priority) {
                         displayValue = priority;
                     }
@@ -259,7 +267,7 @@
                         // Normalize both the filter value and task assignees for comparison
                         return task.assignees.some(assignee => normalizeUserId(assignee) === filter.value);
                     } else if (filter.type === 'priority') {
-                        return task.priority === filter.value;
+                        return clean(task.priority || '') === clean(filter.value);
                     } else if (filter.type === 'due') {
                         return matchesDueFilter(task, filter.value);
                     }

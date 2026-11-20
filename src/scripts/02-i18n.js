@@ -157,6 +157,7 @@
                 // Auto-reload (issue #25)
                 'notif.reloadedFromDisk': 'Board reloaded: the files changed on disk',
                 'notif.reloadFailed': 'Could not reload: kanban.md is missing',
+                'notif.saveRefused': 'Not saved: {count} line(s) of the file would be lost. Reload the file and try again.',
                 'notif.autoReloadOn': 'Auto-reload enabled',
                 'notif.autoReloadOff': 'Auto-reload disabled',
                 'header.autoReloadOn': 'Auto-reload when files change on disk: on (click to turn off)',
@@ -390,6 +391,7 @@
                 // Auto-reload (issue #25)
                 'notif.reloadedFromDisk': 'Tableau rechargé : les fichiers ont changé sur le disque',
                 'notif.reloadFailed': 'Rechargement impossible : kanban.md est introuvable',
+                'notif.saveRefused': 'Non enregistré : {count} ligne(s) du fichier seraient perdues. Rechargez le fichier et réessayez.',
                 'notif.autoReloadOn': 'Rechargement automatique activé',
                 'notif.autoReloadOff': 'Rechargement automatique désactivé',
                 'header.autoReloadOn': 'Recharger quand les fichiers changent sur le disque : activé (cliquer pour désactiver)',
@@ -623,6 +625,7 @@
                 // Auto-reload (issue #25)
                 'notif.reloadedFromDisk': 'Board neu geladen: die Dateien wurden auf der Festplatte geändert',
                 'notif.reloadFailed': 'Neu laden nicht möglich: kanban.md fehlt',
+                'notif.saveRefused': 'Nicht gespeichert: {count} Zeile(n) der Datei gingen verloren. Datei neu laden und erneut versuchen.',
                 'notif.autoReloadOn': 'Automatisches Neuladen aktiviert',
                 'notif.autoReloadOff': 'Automatisches Neuladen deaktiviert',
                 'header.autoReloadOn': 'Neu laden, wenn sich Dateien ändern: an (klicken zum Ausschalten)',
@@ -855,6 +858,7 @@
                 // Auto-reload (issue #25)
                 'notif.reloadedFromDisk': '看板已重新加载:磁盘上的文件已更改',
                 'notif.reloadFailed': '无法重新加载:找不到 kanban.md',
+                'notif.saveRefused': '未保存:文件中的 {count} 行将会丢失。请重新加载文件后再试。',
                 'notif.autoReloadOn': '已启用自动重新加载',
                 'notif.autoReloadOff': '已禁用自动重新加载',
                 'header.autoReloadOn': '文件在磁盘上更改时自动重新加载:开启(点击关闭)',

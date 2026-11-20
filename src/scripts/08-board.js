@@ -92,7 +92,7 @@
 
             var priorityBadgeClass = "Default";
             if (config.priorities) {
-                const priority = config.priorities.find(p => clean(p) === task.priority);
+                const priority = config.priorities.find(p => clean(p) === clean(task.priority));
                 if (priority) {
                     const emoji = getFirstEmoji(priority);
                     if (emoji && priorityIconClasses[emoji]) {
