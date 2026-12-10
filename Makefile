@@ -1,7 +1,7 @@
 PLATFORM ?= linux/amd64
 REGISTRY ?=
 COMMIT := $(shell git rev-parse --short HEAD)$(shell [ -z "$$(git status --porcelain --untracked-files=no)" ] || echo -dirty)
-VERSION := $(shell git describe --tags --exact-match --match 'home-[0-9]*' 2>/dev/null | sed 's/^home-//')
+VERSION := $(shell git describe --tags --exact-match --match 'V[0-9]*-[0-9]*' 2>/dev/null | sed 's/^V//')
 TAG := $(if $(and $(VERSION),$(filter-out %-dirty,$(COMMIT))),$(VERSION),$(COMMIT))
 NAME := markdown-task-manager
 IMAGE := $(if $(REGISTRY),$(REGISTRY)/)$(NAME):$(TAG)
