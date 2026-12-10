@@ -1093,13 +1093,27 @@ make image                                     # teste, construit la page depuis
 docker run --rm -p 8080:8080 "$(make -s image-name)"
 ```
 
-Pour la publier, connectez-vous à votre registre et indiquez son hôte :
+Elle est construite pour `linux/amd64` ; utilisez `PLATFORM=linux/arm64` pour ARM.
 
-```bash
-make image push REGISTRY=registry.example.com
-```
+### Publier une image
 
-L'image s'appelle `markdown-task-manager:<version>` sur un tag git `home-<version>` propre, par exemple `home-2.0.0-1`, sinon `markdown-task-manager:<commit>`. Elle est construite pour `linux/amd64` ; utilisez `PLATFORM=linux/arm64` pour ARM.
+La version est celle de la release de base suivie d'un numéro de build : `V2.0-1`, `V2.0-2`, puis `V2.1-1` après la release suivante. Utilisez un nouveau numéro pour chaque image, même si seuls nginx ou Alpine ont été corrigés.
+
+1. Taguez le commit et poussez le tag :
+
+   ```bash
+   git tag -a V2.0-1 -m "V2.0-1"
+   git push origin V2.0-1
+   ```
+
+2. Connectez-vous à votre registre, puis construisez et poussez l'image :
+
+   ```bash
+   docker login registry.example.com
+   make image push REGISTRY=registry.example.com
+   ```
+
+Cela publie `registry.example.com/markdown-task-manager:2.0-1`. Sans un tel tag sur le commit, l'image porte le nom du commit, par exemple `markdown-task-manager:3d656a5`. `make push` refuse de publier des modifications non commitées.
 
 ---
 

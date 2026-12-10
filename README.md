@@ -1130,13 +1130,27 @@ make image                                     # test, build the page from src/,
 docker run --rm -p 8080:8080 "$(make -s image-name)"
 ```
 
-To publish it, log in to your registry and pass its host:
+It is built for `linux/amd64`; set `PLATFORM=linux/arm64` for ARM.
 
-```bash
-make image push REGISTRY=registry.example.com
-```
+### Release an image
 
-The image is `markdown-task-manager:<version>` on a clean `home-<version>` git tag such as `home-2.0.0-1`, and `markdown-task-manager:<commit>` otherwise. It is built for `linux/amd64`; set `PLATFORM=linux/arm64` for ARM.
+The version is the release it is based on plus a build number: `V2.0-1`, `V2.0-2`, and `V2.1-1` after the next release. Use a new build number for every image, also when only nginx or Alpine got fixes.
+
+1. Tag the commit and push the tag:
+
+   ```bash
+   git tag -a V2.0-1 -m "V2.0-1"
+   git push origin V2.0-1
+   ```
+
+2. Log in to your registry, then build and push:
+
+   ```bash
+   docker login registry.example.com
+   make image push REGISTRY=registry.example.com
+   ```
+
+This publishes `registry.example.com/markdown-task-manager:2.0-1`. Without such a tag on the commit, the image is named after the commit instead, e.g. `markdown-task-manager:3d656a5`. `make push` refuses to publish uncommitted changes.
 
 ---
 
