@@ -1084,6 +1084,25 @@ gh issue list --state all --json number,title,body,labels
 
 ---
 
+## 🐳 Image Docker
+
+Sert la page avec nginx sur le port 8080. Le conteneur ne stocke rien : le tableau reste dans le dossier choisi dans votre navigateur. L'API File System Access nécessite HTTPS ou `localhost`.
+
+```bash
+make image                                     # teste, construit la page depuis src/, puis l'image
+docker run --rm -p 8080:8080 "$(make -s image-name)"
+```
+
+Pour la publier, connectez-vous à votre registre et indiquez son hôte :
+
+```bash
+make image push REGISTRY=registry.example.com
+```
+
+L'image s'appelle `markdown-task-manager:<version>` sur un tag git `home-<version>` propre, par exemple `home-2.0.0-1`, sinon `markdown-task-manager:<commit>`. Elle est construite pour `linux/amd64` ; utilisez `PLATFORM=linux/arm64` pour ARM.
+
+---
+
 ## 🤝 Contribution
 
 Contributions bienvenues ! Voici comment aider :
