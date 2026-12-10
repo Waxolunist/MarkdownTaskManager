@@ -1121,6 +1121,25 @@ gh issue list --state all --json number,title,body,labels
 
 ---
 
+## 🐳 Docker Image
+
+Serves the page with nginx on port 8080. The container stores nothing: the board stays in the folder you pick in your browser. The File System Access API needs HTTPS or `localhost`.
+
+```bash
+make image                                     # test, build the page from src/, build the image
+docker run --rm -p 8080:8080 "$(make -s image-name)"
+```
+
+To publish it, log in to your registry and pass its host:
+
+```bash
+make image push REGISTRY=registry.example.com
+```
+
+The image is `markdown-task-manager:<version>` on a clean `home-<version>` git tag such as `home-2.0.0-1`, and `markdown-task-manager:<commit>` otherwise. It is built for `linux/amd64`; set `PLATFORM=linux/arm64` for ARM.
+
+---
+
 ## 🤝 Contribution
 
 Contributions welcome! Here's how to help:

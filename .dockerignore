@@ -1,0 +1,7 @@
+*
+!build.mjs
+!examples/kanban_edge_cases.md
+!package.json
+!package-lock.json
+!src
+!test
